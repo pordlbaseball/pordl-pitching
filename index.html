@@ -499,8 +499,8 @@ function recruitCard(p,always){
 function recruitPane(p){
   if(DEMO)return `<div class="panel" style="margin-top:0"><h3>Recruiting help from Pordl</h3><p style="margin:0;color:#d6dcd9">Create a free account and you can ask Marcus for recruiting help right from the app.</p><button class="btn" id="leaveDemo" style="margin-top:12px">Create a free account</button><p class="note">Or learn more at <a href="https://pordl.ai" style="color:var(--or)">pordl.ai</a></p></div>`;
   const sent=S.recruitSent&&S.recruitSent[p.id];
-  return `<div class="panel" style="margin-top:0"><h3>Recruiting help for ${esc(p.name)}</h3>
-   <p style="margin:0 0 10px;color:#d6dcd9">Send this to Marcus and he'll reach out to talk about where ${esc(p.name)} stands and what to do next. No cost to ask.</p>
+  return `<div class="panel" style="margin-top:0"><h3>Recruiting help for ${/^my pitcher$/i.test((p.name||'').trim())?'my player':esc(p.name)}</h3>
+   <p style="margin:0 0 10px;color:#d6dcd9">Send this to Marcus and he'll reach out to talk about where ${/^my pitcher$/i.test((p.name||'').trim())?'your player':esc(p.name)} stands and what to do next. No cost to ask.</p>
    ${sent?`<p class="note" style="color:#8df0b2;font-weight:700">You sent a request ${MN[dt(sent).getMonth()]} ${dt(sent).getDate()}. Marcus will reach out. Need to add something? Send it again below.</p>`:''}
    <form class="form" id="fRecruit">
     <div class="two"><div><label for="rGrad">High school grad year</label><select id="rGrad"><option value="">Choose…</option>${GRADS.map(y=>`<option>${y}</option>`).join('')}</select></div>
