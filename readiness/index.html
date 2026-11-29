@@ -124,15 +124,15 @@ li{margin:6px 0}
 <script>
 /* ===== Benchmarks: what a typical committed recruit shows at each level, by senior year.
    Marcus: these are the numbers to check. Edit them here. ===== */
-const LEVELS=['D1','D2','JUCO','D3','NAIA'];
+const LEVELS=['D1','D2','JUCO','NAIA','D3'];
 const BENCH={
-  fb:  {D1:90,D2:87,NAIA:83,JUCO:85,D3:84},   // RHP top fastball, mph (LHP: 2 mph less). Marcus, Nov 2026
-  ev:  {D1:95,D2:90,NAIA:85,JUCO:88,D3:87},   // max exit velo, mph
-  sixty:{D1:6.8,D2:6.9,NAIA:7.2,JUCO:7.0,D3:7.1}, // 60 time, sec (lower is better). D1/D2: Marcus, Nov 2026
-  ifv: {D1:85,D2:82,NAIA:78,JUCO:80,D3:79},
-  ofv: {D1:88,D2:84,NAIA:80,JUCO:82,D3:81},
-  pop: {D1:1.99,D2:2.08,NAIA:2.18,JUCO:2.12,D3:2.15}, // in-game pop time; D1 = under 2.00 (Marcus)
-  cv:  {D1:78,D2:75,NAIA:71,JUCO:73,D3:72}
+  fb:  {D1:90,D2:87,NAIA:84,JUCO:85,D3:83},   // RHP top fastball, mph (LHP: 2 mph less). Marcus, Nov 2026
+  ev:  {D1:95,D2:90,NAIA:87,JUCO:88,D3:85},   // max exit velo, mph
+  sixty:{D1:6.8,D2:6.9,NAIA:7.1,JUCO:7.0,D3:7.2}, // 60 time, sec (lower is better). D1/D2: Marcus, Nov 2026
+  ifv: {D1:85,D2:82,NAIA:79,JUCO:80,D3:78},
+  ofv: {D1:88,D2:84,NAIA:81,JUCO:82,D3:80},
+  pop: {D1:1.99,D2:2.08,NAIA:2.15,JUCO:2.12,D3:2.18}, // in-game pop time; D1 = under 2.00 (Marcus)
+  cv:  {D1:78,D2:75,NAIA:72,JUCO:73,D3:71}
 };
 const GROW={fb:2,ev:3,sixty:-.08,ifv:2,ofv:2,pop:-.04,cv:2}; // typical gain per year of high school left
 const LOWER={sixty:1,pop:1};
