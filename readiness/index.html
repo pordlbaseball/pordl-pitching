@@ -124,15 +124,15 @@ li{margin:6px 0}
 <script>
 /* ===== Benchmarks: what a typical committed recruit shows at each level, by senior year.
    Marcus: these are the numbers to check. Edit them here. ===== */
-const LEVELS=['D1','D2','NAIA','JUCO','D3'];
+const LEVELS=['D1','D2','JUCO','D3','NAIA'];
 const BENCH={
   fb:  {D1:90,D2:87,NAIA:83,JUCO:85,D3:84},   // RHP top fastball, mph (LHP: 2 mph less). Marcus, Nov 2026
-  ev:  {D1:95,D2:90,NAIA:88,JUCO:88,D3:85},   // max exit velo, mph
-  sixty:{D1:6.8,D2:6.9,NAIA:7.1,JUCO:7.1,D3:7.2}, // 60 time, sec (lower is better). D1/D2: Marcus, Nov 2026
-  ifv: {D1:85,D2:82,NAIA:80,JUCO:80,D3:78},
-  ofv: {D1:88,D2:84,NAIA:82,JUCO:82,D3:80},
-  pop: {D1:1.99,D2:2.08,NAIA:2.12,JUCO:2.12,D3:2.18}, // in-game pop time; D1 = under 2.00 (Marcus)
-  cv:  {D1:78,D2:75,NAIA:73,JUCO:73,D3:71}
+  ev:  {D1:95,D2:90,NAIA:85,JUCO:88,D3:87},   // max exit velo, mph
+  sixty:{D1:6.8,D2:6.9,NAIA:7.2,JUCO:7.0,D3:7.1}, // 60 time, sec (lower is better). D1/D2: Marcus, Nov 2026
+  ifv: {D1:85,D2:82,NAIA:78,JUCO:80,D3:79},
+  ofv: {D1:88,D2:84,NAIA:80,JUCO:82,D3:81},
+  pop: {D1:1.99,D2:2.08,NAIA:2.18,JUCO:2.12,D3:2.15}, // in-game pop time; D1 = under 2.00 (Marcus)
+  cv:  {D1:78,D2:75,NAIA:71,JUCO:73,D3:72}
 };
 const GROW={fb:2,ev:3,sixty:-.08,ifv:2,ofv:2,pop:-.04,cv:2}; // typical gain per year of high school left
 const LOWER={sixty:1,pop:1};
@@ -164,7 +164,7 @@ function meets(k,v,lvl,yl){const b=bench(k,lvl,yl);return LOWER[k]?v<=b:v>=b}
 function evaluate(n,grad){
   const yl=Math.max(0,grad-SENIOR); // years until senior year
   const tools=TOOLS[POS].filter(k=>n[k]!=null),need=Math.floor((tools.length-1)/2)+1;
-  const met=l=>{if(n.gpa!=null&&n.gpa<2.3&&(l==='D1'||l==='D2'))return false;return tools.filter(k=>meets(k,n[k],l,yl)).length>=need};
+  const met=l=>{if(n.gpa!=null&&n.gpa<2.3&&(l==='D1'||l==='D2'))return false;if(n.gpa!=null&&n.gpa<3.0&&l==='D3')return false;return tools.filter(k=>meets(k,n[k],l,yl)).length>=need};
   const short=l=>tools.reduce((a,k)=>{const b=bench(k,l,yl);const d=LOWER[k]?n[k]-b:b-n[k];return a+Math.max(0,d)/Math.abs(b)},0);
   const fitLevels=LEVELS.filter(met),unmet=LEVELS.filter(l=>!met(l)).sort((a,b)=>short(a)-short(b));
   const reach=unmet.length?unmet[0]:null,main=fitLevels.length?0:LEVELS.length;
@@ -178,7 +178,7 @@ function results(n,info,r){
   const fitTxt=r.main>=LEVELS.length?'Not yet at a college level':r.fitLevels.join(', ');
   const rung=(l,i)=>{const c=r.met(l)?'fit':(r.reach===l?'reach':'far');const t=c==='fit'?(r.yl?'On track':'Fits now'):c==='reach'?'Within reach':'Not yet';return `<div class="rung"><b>${l}</b><span class="tag ${c}">${t}</span></div>`};
   const gapHtml=r.gaps.slice(0,2).map(g=>`<div class="gap"><b>${NAMES[g.k][0].toUpperCase()+NAMES[g.k].slice(1)}:</b> ${fmt(g.k,g.v)}${UNIT[g.k]} now. ${r.reach||'D1'} recruits${r.yl?` on his timeline`:''} are around ${fmt(g.k,g.b)}${UNIT[g.k]}.</div>`).join('');
-  const acad=n.gpa==null?'<div class="gap"><b>Grades:</b> add his GPA in the full Blueprint. Grades open doors at every level, especially D3 and academic schools.</div>':n.gpa<3.0?`<div class="gap"><b>Grades:</b> a ${n.gpa.toFixed(2)} GPA limits his options. Getting above 3.0 opens up most D2, NAIA and D3 programs, and more scholarship money.</div>`:n.gpa>=3.5?`<div class="gap"><b>Grades are a weapon:</b> a ${n.gpa.toFixed(2)} GPA opens academic money and strong D3 and academic D1 programs. Use it.</div>`:'';
+  const acad=n.gpa==null?'<div class="gap"><b>Grades:</b> add his GPA in the full Blueprint. Grades open doors at every level, especially D3 and academic schools.</div>':n.gpa<3.0?`<div class="gap"><b>Grades:</b> a ${n.gpa.toFixed(2)} GPA limits his options. Most D3 schools need a 3.0 or better to get him admitted, so D3 is off the table until his grades come up. Getting above 3.0 also opens more D2 and NAIA programs and more scholarship money.</div>`:n.gpa>=3.5?`<div class="gap"><b>Grades are a weapon:</b> a ${n.gpa.toFixed(2)} GPA opens academic money and strong D3 and academic D1 programs. Use it.</div>`:'';
   const timing=r.yl>=2?`Class of ${grad}: there's time. D2 coaches can start reaching out June 15 after sophomore year, and D1 coaches August 1 before junior year. D3, NAIA and JUCO rules are looser. Use the next year to close the gaps above and get measured numbers and film in front of coaches.`:r.yl===1?`Class of ${grad}: this is the window. Coaches are building their ${grad} lists now. He needs film, verified numbers and a target list this year.`:`Class of ${grad}: time is short. Focus on programs that still have spots, especially at the levels that fit him now.`;
   return `<div class="panel" style="margin-top:18px"><div class="sub" style="color:var(--or);font-weight:700;font-size:13px">READINESS CHECK</div>
    <h2 style="font-size:26px;margin-top:4px">${nm}${r.yl&&r.main<LEVELS.length?' is on track for':':'} ${esc(fitTxt)}</h2>
