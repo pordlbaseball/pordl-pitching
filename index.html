@@ -113,6 +113,19 @@ header{position:relative;padding-bottom:14px}
 .reply b{display:block;color:#8df0b2;margin-bottom:4px}
 textarea{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--panel2);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:110px;resize:vertical}
 .pill.wait{background:#3a2e06;color:var(--amb)}.pill.done{background:#0f3b22;color:#8df0b2}
+.rcard{white-space:normal;background:var(--panel2)}.rcard>b{color:var(--or)}
+.rpt .rtop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.rpt .sub{color:var(--mute);font-size:13px;font-weight:700}
+.rpt .lvl{font:900 24px Archivo,sans-serif;margin-top:2px}.rpt .lvl small{font:600 13px Inter,sans-serif;color:var(--mute)}
+.rbig{font:900 44px Archivo,sans-serif;color:var(--or);line-height:1;white-space:nowrap}.rbig small{font:700 15px Inter,sans-serif;color:var(--mute)}
+.rtools{display:grid;gap:8px;margin-top:12px}.rt .rl{display:flex;justify-content:space-between;font-size:14px;color:#d6dcd9}
+.up{color:var(--go);font-size:12px}.dn{color:#ff9a92;font-size:12px}.eq{color:var(--mute);font-size:12px}
+.rsec{margin-top:12px;color:#d6dcd9;font-size:15px}.rsec>b{display:block;color:var(--ink);margin-bottom:2px}.rsec ol{margin:4px 0 0;padding-left:20px}.rsec li{margin-top:4px}
+.rflag{margin-top:12px;background:#3a2e06;border-radius:10px;padding:10px 12px;color:#ffe6a3;font-size:14px}.rflag b{display:block;color:var(--amb)}
+.rform{border-top:1px solid var(--line);margin-top:12px}.rrow{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:4px 10px;align-items:center;margin-bottom:8px}.rrow label{grid-column:1/-1;margin:0}
+.rrow input[type=range]{width:100%;accent-color:var(--or);min-height:32px}.rrow output{font:900 20px Archivo,sans-serif;color:var(--or);text-align:right}
+.rchk{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:14px;color:var(--ink);min-height:40px}.rchk input{width:22px;height:22px;accent-color:var(--or)}
+.rprev{margin-top:6px;background:var(--panel2);border-radius:10px;padding:12px}
+.rcard .rpt b{display:inline;color:var(--ink);margin:0}.rcard .rpt .rsec>b{display:block;margin-bottom:2px}.rcard .rpt .rflag b{display:block;color:var(--amb)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-weight:700;padding:10px 16px;border-radius:10px;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 .work{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:12px}
@@ -628,10 +641,93 @@ function vcard(r,admin){
    ${r.note?`<p style="margin:8px 0 0;color:#d6dcd9">“${esc(r.note)}”</p>`:''}
    <div class="vslot"><button class="btn sm line" data-play="${esc(r.video_path)}" style="margin-top:10px">Watch video</button></div>
    ${admin&&r.kind!=='hitting'?`<div class="wl note" data-uid="${esc(r.user_id)}" data-pid="${esc(r.pitcher_id||'')}"></div>`:''}
-   ${r.reply?`<div class="reply"><b>Marcus's review</b>${esc(r.reply)}</div>`:''}
-   ${admin?`<div style="margin-top:10px"><label for="rep-${esc(r.id)}">${r.reply?'Edit your review':'Your review'}</label><textarea id="rep-${esc(r.id)}" placeholder="What he does well, 1–2 things to fix, a drill for each">${esc(r.reply||'')}</textarea><button class="btn" data-reply="${esc(r.id)}" style="margin-top:8px">${r.reply?'Update review':'Send review'}</button></div>`:''}</div>`;
+   ${r.reply?(parseRpt(r.reply)?`<div class="reply rcard"><b>Marcus's report card</b>${rptHTML(parseRpt(r.reply))}</div>`:`<div class="reply"><b>Marcus's review</b>${esc(r.reply)}</div>`):''}
+   ${admin?((r.reply&&!parseRpt(r.reply))?`<div style="margin-top:10px"><label for="rep-${esc(r.id)}">Edit your review</label><textarea id="rep-${esc(r.id)}" placeholder="What he does well, 1–2 things to fix, a drill for each">${esc(r.reply||'')}</textarea><button class="btn" data-reply="${esc(r.id)}" style="margin-top:8px">Update review</button></div>`:(r.reply?`<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center">Edit report card</summary>${rptForm(r)}</details>`:rptForm(r))):''}</div>`;
 }
-function queuePane(){return `<h3 style="font-size:20px">Review queue</h3><p class="note" style="margin-top:4px">Waiting videos first. Your reply shows up in the family's app.</p>
+/* ---------- structured review report (Pordl Score) ---------- */
+const RPX='PRPT1:';
+const parseRpt=t=>{if(!t||!String(t).startsWith(RPX))return null;try{return JSON.parse(String(t).slice(RPX.length))}catch(e){return null}};
+const LEVEL=s=>s>=9?'Elite':s>=7?'Advanced':s>=4?'Solid':'Building';
+const AGES=b=>b?`ages ${String(b).replace('-','–')}`:'his age';
+const TOOLS={pitching:[['bal','Balance & posture'],['low','Lower half'],['arm','Arm action'],['dir','Direction & finish'],['safe','Arm-friendly delivery']],
+ hitting:[['set','Stance & load'],['low','Lower half'],['path','Bat path'],['ext','Contact & extension'],['time','Timing & rhythm']]};
+const PRAISE={pitching:{bal:'He gets to a strong, balanced spot at the top of his leg lift.',low:'He uses his legs well. That\'s where velocity comes from.',arm:'His arm works well and gets up on time.',dir:'He stays on line to the plate and finishes his pitches.',safe:'His delivery looks arm-friendly. Keep building on it.'},
+ hitting:{set:'His setup and load put him in a good spot to hit.',low:'He uses his lower half and starts the swing with his hips.',path:'His bat path stays short and through the zone.',ext:'He gets good extension through contact.',time:'His timing and rhythm are a real strength.'}};
+const FIXES={pitching:[
+ {id:'early',name:'Opening up early',why:'His front shoulder and hips turn toward the plate before his front foot lands. That leaks power, hurts control, and makes his arm work harder to catch up.',drills:[['Stride and freeze','Go through the delivery with no ball and freeze when the front foot lands. Chest still faces the side, glove out front. 10 reps.'],['Glove over the front foot','Throw at 60%, keeping the glove out over the front foot until the foot lands. 15 throws.']]},
+ {id:'legs',name:'All arm, not enough legs',why:'Most of his effort comes from his arm instead of his legs and hips. Using the lower half adds velocity and takes stress off the arm.',drills:[['Hip lead','From the top of the leg lift, lead toward the plate with the front hip before the foot lands, then throw. 15 throws at 60%.'],['Rocker throws','Start with his feet already in a stride, rock back onto the back leg, then drive forward and throw. 15 throws.']]},
+ {id:'balance',name:'Losing balance at the top',why:'He drifts or tips at the top of his leg lift, so each pitch starts from a slightly different spot. That shows up as up-and-down control.',drills:[['Balance hold','Lift the leg and hold for a 3-count, tall and still, then throw. 10 throws.'],['Eyes on the glove','Keep the head still and eyes on the catcher\'s glove from leg lift to release. Film 5 pitches and check his head.']]},
+ {id:'armlate',name:'Arm is late',why:'His arm isn\'t up and ready when his front foot lands, so it has to rush to catch up. A late arm costs control and is a common source of arm stress.',drills:[['Towel drill','Hold a hand towel like a ball and go through the full delivery, snapping the towel out front. 15 reps.'],['Foot-landing check','Freeze at foot landing in a mirror or on video. The ball should be up near head height, facing away from the plate.']]},
+ {id:'stride',name:'Stride direction',why:'His front foot lands too far to one side, either closed or open. That pulls his body off line and makes strikes harder.',drills:[['Line drill','Draw a line from the rubber toward the plate and land on or just across it. 15 throws.'],['Target spot','Put a glove or cone where the front foot should land and hit the spot each throw. 15 throws.']]},
+ {id:'finish',name:'Cutting off the finish',why:'He stops his arm and body right after release instead of finishing. A full follow-through lets the arm slow down safely.',drills:[['Finish past the knee','Let the throwing arm finish across and outside the front knee, chest over the knee. 15 throws at 60%.'],['Pick-up drill','After each throw, finish low enough to touch the ground beside the front foot. 10 throws.']]},
+ {id:'posture',name:'Head and posture falling off',why:'His head and upper body pull off to the glove side at release. Staying tall and on line keeps his release point the same every pitch.',drills:[['Mirror reps','Dry reps in a mirror, checking that his head stays over the front leg at release. 10 reps.'],['Chin to the glove','Throw at 60% thinking "chin to the glove." 15 throws.']]},
+ {id:'tempo',name:'Rushing the delivery',why:'He rushes down the mound before he\'s balanced, so his arm can\'t keep up. Smoother tempo usually means more strikes with less effort.',drills:[['Count it out','Count "one" at leg lift, "two" at landing, "three" at release. Stay smooth. 10 throws.'],['Lift, pause, go','Lift the leg, pause for a beat, then drive. Same rhythm every pitch. 15 throws.']]}],
+hitting:[
+ {id:'pulloff',name:'Pulling off the ball',why:'His front shoulder and head pull toward the dugout early, so he can\'t stay on pitches away and loses his look at the ball.',drills:[['Outside tee','Set the tee on the outer half and drive the ball to the opposite field. 20 swings.'],['Head-still front toss','Front toss, keeping the head down through contact to see the ball hit the bat. 20 swings.']]},
+ {id:'long',name:'Long swing (casting)',why:'His hands drift away from his body early, so the swing gets long and slow to the ball. That makes him late on good fastballs.',drills:[['Fence drill','Stand a bat-length from a fence or net and swing without touching it. 15 swings.'],['One-hand swings','Choke up or use a short bat and take one-hand tee swings. 10 top hand, 10 bottom hand.']]},
+ {id:'load',name:'Late or no load',why:'He isn\'t getting his hands and weight back in time, so the swing starts from a dead stop and he\'s late.',drills:[['Early-load front toss','Start the load when the tosser\'s arm goes back so he\'s ready at release. 20 swings.'],['Load and hold','Load, hold 2 seconds, then swing off the tee. 15 swings.']]},
+ {id:'lunge',name:'Lunging forward',why:'His weight drifts forward before he swings, which costs power and makes off-speed pitches tough.',drills:[['Stride and hold','Stride, freeze with his weight still back, then swing. 15 swings.'],['Hold the finish','Tee swings, holding the finish for 3 seconds without falling forward. 15 swings.']]},
+ {id:'lower',name:'Not using his lower half',why:'He swings mostly with his arms. Starting the swing with the hips is where bat speed and power come from.',drills:[['Bat-behind-back turns','Hold a bat behind his back in the elbows, stride, and turn the hips so the bat points at the pitcher. 15 reps.'],['Hips-first tee','Tee swings thinking "back hip to the ball first." 20 swings.']]},
+ {id:'uppercut',name:'Dropping the back shoulder',why:'His back shoulder dips, creating a big uppercut that leads to pop-ups and swings and misses.',drills:[['High tee','Set the tee at the top of the zone and hit line drives. 20 swings.'],['Middle line drives','Front toss, aiming for line drives right back up the middle. 20 swings.']]},
+ {id:'rollover',name:'Rolling over at contact',why:'His top hand rolls over too early, so he hits weak ground balls to the pull side.',drills:[['Palms at contact','Slow swings, stopping at contact: top palm faces up, bottom palm faces down. 10 slow reps.'],['Extension tee','Set the tee a little out front and finish with the arms extended toward the pitcher. 20 swings.']]},
+ {id:'timing',name:'Timing',why:'His swing is fine, but he\'s often early or late. Better timing turns the same swing into harder contact.',drills:[['Mixed-speed front toss','Mix slower and faster tosses so he has to adjust. Start the load early. 20 swings.'],['Load with the pitcher','In BP and games, start the load when the pitcher\'s hands break.']]}]};
+const ARMFLAG='Marcus flagged something in his delivery that can put extra stress on the arm. Work on the fix below and stick to the Pordl pitch targets. If he ever has arm pain, stop throwing and have him checked by a doctor or athletic trainer.';
+const VBENCH=[['D1',90],['D2',87],['JUCO',85],['D3',84],['NAIA',83]];
+const veloLine=v=>{v=+v;if(!v)return '';const hit=VBENCH.find(x=>v>=x[1]);if(hit&&hit[0]==='D1')return `${v} mph fastball. That's in the D1 range on Pordl's college benchmarks.`;
+  const nx=hit?VBENCH[VBENCH.indexOf(hit)-1]:VBENCH[VBENCH.length-1];return `${v} mph fastball${hit?`, in the ${hit[0]} range`:''}. Next target: ${nx[1]} mph (${nx[0]} range).`};
+const fixOf=(k,id)=>(FIXES[k]||FIXES.pitching).find(f=>f.id===id)||(FIXES[k]||FIXES.pitching)[0];
+const fmtD=iso=>{const d=new Date(iso);return `${MN[d.getMonth()]} ${d.getDate()}`};
+function rptHTML(rep){
+  const k=rep.kind==='hitting'?'hitting':'pitching',T=TOOLS[k],fx=fixOf(k,rep.fix),pv=rep.prev;
+  const chg=(a,b)=>{if(b==null)return '';const d=Math.round((a-b)*10)/10;return d>0?`<span class="up">+${d}</span>`:d<0?`<span class="dn">${d}</span>`:'<span class="eq">±0</span>'};
+  const rc=rep.date?new Date(new Date(rep.date).getTime()+(rep.weeks||6)*7*864e5).toISOString():null;
+  return `<div class="rpt"><div class="rtop"><div><div class="sub">Pordl Score · ${k==='hitting'?'Hitting':'Pitching'}</div><div class="lvl">${LEVEL(rep.overall)} <small>for ${esc(AGES(rep.band))}</small></div>${pv?`<div class="note" style="margin-top:2px">Last review (${esc(fmtD(pv.date))}): ${(+pv.overall).toFixed(1)} ${chg(rep.overall,pv.overall)}</div>`:''}</div><div class="rbig">${(+rep.overall).toFixed(1)}<small>/10</small></div></div>
+   <div class="rtools">${T.map(([id,n])=>{const v=+(rep.tools||{})[id]||0;return `<div class="rt"><div class="rl"><span>${n}</span><b>${v} ${pv&&pv.tools?chg(v,pv.tools[id]):''}</b></div><div class="meter"><i style="width:${v*10}%"></i></div></div>`}).join('')}</div>
+   ${rep.armflag&&k==='pitching'?`<div class="rflag"><b>Arm-care flag</b>${ARMFLAG}</div>`:''}
+   <div class="rsec"><b>Keep doing</b>${esc((PRAISE[k]||{})[rep.strength]||'')}</div>
+   <div class="rsec"><b>#1 thing to work on: ${esc(fx.name)}</b>${esc(fx.why)}</div>
+   <div class="rsec"><b>Drills for this week</b><ol>${fx.drills.map(d=>`<li><b>${esc(d[0])}.</b> ${esc(d[1])}</li>`).join('')}</ol></div>
+   ${rep.velo&&k==='pitching'?`<div class="rsec"><b>College readiness</b>${esc(veloLine(rep.velo))}</div>`:''}
+   ${rep.notes?`<div class="rsec"><b>From Marcus</b><span style="white-space:pre-wrap">${esc(rep.notes)}</span></div>`:''}
+   <div class="rsec"><b>Next review</b>Send a new video ${rc?`around ${esc(fmtD(rc))}`:`in ${rep.weeks||6} weeks`} so we can track his progress.</div>
+   <p class="note" style="margin-top:12px">Graded the way a pro scout evaluates, adjusted for ${esc(AGES(rep.band))}. Reviewed by Marcus McBeth, former MLB pitcher and Cardinals scout.</p></div>`}
+function rptForm(r){
+  const k=r.kind==='hitting'?'hitting':'pitching',ex=parseRpt(r.reply)||{},id=esc(r.id),tl=ex.tools||{};
+  const older=['15-16','17-18'].includes(r.band)&&k==='pitching';
+  return `<div class="rform" data-rf="${id}" data-kind="${k}" data-band="${esc(r.band||'')}" data-date="${esc(ex.date||'')}"><h4 style="margin:14px 0 4px">${ex.overall?'Edit report card':'Report card'}</h4><p class="note" style="margin:0 0 8px">Score each area 1–10 <b>for ${esc(AGES(r.band))}</b>. 5 is average for his age.</p>
+   ${TOOLS[k].map(([t,n])=>`<div class="rrow"><label for="rf-${id}-${t}">${n}</label><input type="range" min="1" max="10" step="1" id="rf-${id}-${t}" data-tool="${t}" value="${+tl[t]||5}"><output>${+tl[t]||5}</output></div>`).join('')}
+   <div><label for="rf-${id}-s">Keep doing (his best area)</label><select id="rf-${id}-s" data-f="strength"><option value="">Auto: his highest score</option>${TOOLS[k].map(([t,n])=>`<option value="${t}"${ex.strengthPick===t?' selected':''}>${n}</option>`).join('')}</select></div>
+   <div style="margin-top:10px"><label for="rf-${id}-x">#1 thing to fix</label><select id="rf-${id}-x" data-f="fix">${FIXES[k].map(f=>`<option value="${f.id}"${ex.fix===f.id?' selected':''}>${esc(f.name)}</option>`).join('')}</select></div>
+   ${k==='pitching'?`<label class="rchk"><input type="checkbox" data-f="armflag"${ex.armflag?' checked':''}> Arm-care flag: something here could stress his arm</label>`:''}
+   ${older?`<div style="margin-top:10px"><label for="rf-${id}-v">Fastball velo, mph (optional, adds a college readiness line)</label><input type="number" inputmode="numeric" min="40" max="105" id="rf-${id}-v" data-f="velo" value="${esc(ex.velo||'')}"></div>`:''}
+   <div style="margin-top:10px"><label for="rf-${id}-w">Next review in</label><select id="rf-${id}-w" data-f="weeks">${[4,6,8].map(w=>`<option value="${w}"${(ex.weeks||6)===w?' selected':''}>${w} weeks</option>`).join('')}</select></div>
+   <div style="margin-top:10px"><label for="rf-${id}-n">Your notes (optional, tap the mic on your keyboard to talk)</label><textarea id="rf-${id}-n" data-f="notes" style="min-height:80px" placeholder="Anything specific you saw">${esc(ex.notes||'')}</textarea></div>
+   <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center">Preview what the family sees</summary><div class="rprev"></div></details>
+   <button class="btn" data-rsend="${id}" data-uid="${esc(r.user_id)}" data-pid="${esc(r.pitcher_id||'')}" style="margin-top:10px">${ex.overall?'Update report card':'Send report card'}</button>
+   ${!ex.overall?`<details style="margin-top:10px"><summary class="note" style="cursor:pointer;min-height:40px;display:flex;align-items:center">Write a plain-text review instead</summary><textarea id="rep-${id}" placeholder="What he does well, 1–2 things to fix, a drill for each">${esc(parseRpt(r.reply)?'':r.reply||'')}</textarea><button class="btn line" data-reply="${id}" style="margin-top:8px">${r.reply?'Update review':'Send review'}</button></details>`:''}</div>`}
+function readRF(f){
+  const k=f.dataset.kind,tools={};f.querySelectorAll('[data-tool]').forEach(i=>{tools[i.dataset.tool]=+i.value;const o=i.nextElementSibling;if(o)o.textContent=i.value});
+  const g=n=>{const e=f.querySelector(`[data-f="${n}"]`);return e?(e.type==='checkbox'?e.checked:e.value):''};
+  const vals=TOOLS[k].map(([t])=>tools[t]);const overall=Math.round(vals.reduce((a,b)=>a+b,0)/vals.length*10)/10;
+  const pick=g('strength');const strength=pick||TOOLS[k].map(([t])=>t).sort((a,b)=>tools[b]-tools[a])[0];
+  const velo=parseInt(g('velo'))||null;
+  return {v:1,kind:k,band:f.dataset.band,tools,overall,strength,strengthPick:pick,fix:g('fix'),armflag:!!g('armflag'),velo:velo&&velo>=40&&velo<=105?velo:null,weeks:+g('weeks')||6,notes:String(g('notes')||'').trim().slice(0,1500)}}
+function prevRF(f){const p=f.querySelector('.rprev');if(p)p.innerHTML=rptHTML({...readRF(f),date:new Date().toISOString()})}
+document.addEventListener('input',e=>{const f=e.target.closest&&e.target.closest('.rform');if(f)prevRF(f)});
+document.addEventListener('change',e=>{const f=e.target.closest&&e.target.closest('.rform');if(f)prevRF(f)});
+document.addEventListener('toggle',e=>{const f=e.target.closest&&e.target.closest('.rform');if(f&&e.target.open)prevRF(f)},true);
+async function sendRpt(b){
+  const id=b.dataset.rsend,f=b.closest('.rform');if(!f)return;const rep=readRF(f);b.disabled=true;b.textContent='Sending…';
+  try{let q=sb.from('reviews').select('reply,replied_at').eq('user_id',b.dataset.uid).eq('kind',f.dataset.kind).eq('status','done').neq('id',id).order('replied_at',{ascending:false}).limit(5);
+    if(b.dataset.pid)q=q.eq('pitcher_id',b.dataset.pid);const {data}=await q;
+    const last=(data||[]).map(x=>({x,p:parseRpt(x.reply)})).find(o=>o.p);
+    if(last)rep.prev={overall:last.p.overall,tools:last.p.tools,date:last.x.replied_at||last.p.date}}catch(e){}
+  rep.date=f.dataset.date||new Date().toISOString();
+  const {error}=await sb.from('reviews').update({reply:RPX+JSON.stringify(rep),status:'done',replied_at:new Date().toISOString()}).eq('id',id);
+  if(error){b.disabled=false;b.textContent='Send report card';toast('Couldn\'t send: '+error.message);return}
+  toast('Report card sent');loadQueue()}
+
+function queuePane(){return `<h3 style="font-size:20px">Review queue</h3><p class="note" style="margin-top:4px">Waiting videos first. Score each area, pick the #1 fix, and the app writes the report card for the family.</p>
   <div class="seg" style="margin-top:10px"><button class="chip" data-qf="waiting" aria-pressed="${(S.qf||'waiting')==='waiting'}">Waiting</button><button class="chip" data-qf="done" aria-pressed="${S.qf==='done'}">Reviewed</button></div><div id="qList"><p class="note">Loading…</p></div>`}
 async function loadQueue(){
   const box=$('qList');if(!box)return;const f=S.qf||'waiting';
@@ -667,6 +763,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   else if(b.dataset.qf){S.qf=b.dataset.qf;render()}
   else if(b.dataset.vkind){S.vkind=b.dataset.vkind;const n=$('vNote'),a=$('vAngle'),keep=[n&&n.value,a&&a.value];render();if(keep[0]&&$('vNote'))$('vNote').value=keep[0];if(keep[1]&&$('vAngle'))$('vAngle').value=keep[1]}
   else if(b.id==='refreshPlan'){b.textContent='Checking…';b.disabled=true;for(let i=0;i<5&&TIER==='free';i++){await loadPlan();if(TIER==='free')await new Promise(r=>setTimeout(r,2000))}render();toast(TIER==='free'?'No payment found yet. Try again in a minute.':'Unlocked! Welcome to '+(TIER==='pro'?'Pro':'the Program')+'.')}
+  else if(b.dataset.rsend){sendRpt(b)}
   else if(b.dataset.reply){const id=b.dataset.reply,t=$('rep-'+id).value.trim();if(!t){toast('Write your review first');return}
     b.disabled=true;const {error}=await sb.from('reviews').update({reply:t,status:'done',replied_at:new Date().toISOString()}).eq('id',id);
     if(error){b.disabled=false;toast('Couldn\'t send: '+error.message);return}toast('Review sent');loadQueue()}
