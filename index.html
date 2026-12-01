@@ -163,8 +163,8 @@ textarea{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(-
 <script>
 {
 const KEY='pordlPitching1';
-const RULES={'9-10':{max:75,t:[20,35,50,65]},'11-12':{max:85,t:[20,35,50,65]},'13-14':{max:95,t:[20,35,50,65]},'15-16':{max:95,t:[30,45,60,75]},'17-18':{max:105,t:[30,45,60,80]}};
-const TARGET={'9-10':60,'11-12':70,'13-14':80,'15-16':85,'17-18':90};
+const RULES={'6-8':{max:50,t:[20,35,50,65]},'9-10':{max:75,t:[20,35,50,65]},'11-12':{max:85,t:[20,35,50,65]},'13-14':{max:95,t:[20,35,50,65]},'15-16':{max:95,t:[30,45,60,75]},'17-18':{max:105,t:[30,45,60,80]}};
+const TARGET={'6-8':40,'9-10':60,'11-12':70,'13-14':80,'15-16':85,'17-18':90};
 const FEEL=[['great','Great'],['normal','Normal'],['sore','Sore'],['pain','Pain']];
 const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const $=id=>document.getElementById(id);
@@ -266,6 +266,8 @@ const P=()=>S.pitchers.find(p=>p.id===S.cur)||S.pitchers[0];
 /* ---------- Pitch Smart engine ---------- */
 function todayCap(p,m){const T=TARGET[p.band],y=m[add(TODAY,-1)]||0;return y?Math.max(0,Math.min(T,40,90-y)):T}
 const restFor=(band,n)=>{const t=RULES[band].t;let r=0;for(const x of t)if(n>x)r++;return r};
+const caughtOn=(p,d)=>+((p.caught||{})[d])||0;
+const catchLim=p=>['15-16','17-18'].includes(p.band)?31:21;
 function dayTotals(p){const m={};p.outings.filter(o=>o.type==='game').forEach(o=>{m[o.date]=(m[o.date]||0)+(+o.p||0)});return m}
 function status(p){
   const m=dayTotals(p),R=RULES[p.band];
@@ -281,12 +283,13 @@ function status(p){
   if(p.season==='ramp'){const r=rampDay(p,TODAY);if(!r.done)return {c:'y',h:'Building up',t:`Week ${Math.max(1,r.wk)} of his ${r.R.w}-week ramp-up.`,why:`Not game-ready until the ramp-up is complete${p.rampStart?' ('+nice(add(p.rampStart,r.R.w*7))+')':''}. Ramp length by age follows the Pitch Smart Preseason Throwing Program.`,ip,elig:null}}
   if(soreToday(p,TODAY))return {c:'r',h:'No pitching today',t:'His arm is sore today. Pordl rule: no pitching when sore.',why:'Light throwing or arm care only. Shut it down if it gets worse or changes his mechanics.',ip,elig:null};
   if(relOff(p,TODAY))return {c:'r',h:'Off today',t:'He got hot two days ago and pitched yesterday. Pordl rule: he takes today off.',why:'Rest and arm care today.',ip,elig:null};
-  if(pT)return {c:'r',h:'Done today',t:`He's already pitched today (${m[TODAY]} pitches). Pitchers shouldn't pitch in more than one game in a day.`,why:`Next eligible: ${nice(add(TODAY,restFor(p.band,m[TODAY])+1))}.`,ip,elig:add(TODAY,restFor(p.band,m[TODAY])+1)};
+  if(pT)return {c:'r',h:'Done today',t:`He's already pitched today (${m[TODAY]} pitches). Pitchers shouldn't pitch in more than one game in a day.`,why:`Next eligible: ${nice(add(TODAY,restFor(p.band,m[TODAY])+1))}.`+(p.catcher&&m[TODAY]>=41?' Little League: after 41 or more pitches he can\'t catch the rest of today.':p.catcher&&caughtOn(p,TODAY)>0&&m[TODAY]>=catchLim(p)?` Little League: he caught earlier and threw ${catchLim(p)}+ pitches, so he can\'t go back to catcher today.`:''),ip,elig:add(TODAY,restFor(p.band,m[TODAY])+1)};
+  if(p.catcher&&caughtOn(p,TODAY)>=4)return {c:'r',h:'No pitching today',t:`He caught ${caughtOn(p,TODAY)} innings today.`,why:'Little League rule: a player who catches 4 or more innings in a game can\'t pitch that day.',ip,elig:add(TODAY,1)};
   if(elig>TODAY)return {c:'r',h:`Rest until ${nice(elig)}`,t:`Not eligible to pitch today.`,why,ip,elig};
   const sore=p.outings.filter(o=>o.feel==='sore'&&diff(o.date,TODAY)<=3).length;
   const warns=[];if(pY)warns.push('He pitched yesterday. If he pitches today he can\'t pitch tomorrow.');if(sore)warns.push('Soreness logged in the last 3 days. Ease in and watch him.');if(ip>=80)warns.push(`${ip.toFixed(1)} innings in the last 12 months. The guideline is 100.`);
   const oi=offInfo(p);if(oi.has&&oi.longest<60&&p.season!=='shut')warns.push(`Only ${oi.longest} days in a row off from throwing in the last 12 months. ASMI recommends 2–3 months straight, 4 preferred.`);
-  if(p.catcher)warns.push('He also catches. Pitch Smart and ASMI advise against catching on days he isn\'t pitching.');
+  if(p.catcher){const c=caughtOn(p,TODAY);warns.push(c?`He caught ${c} inning${c===1?'':'s'} today. Little League: if he throws ${catchLim(p)} or more pitches, he can\'t go back to catcher today.`:'He also catches. Little League: if he throws 41 or more pitches today, he can\'t catch the rest of the day. If he catches 4 or more innings, he can\'t pitch today.')}
   if(teamsRecent(p)>1)warns.push('He\'s pitched for more than one team in the last 2 weeks. Count every team\'s pitches together and avoid overlapping seasons.');
   const cap=todayCap(p,m),T=TARGET[p.band];
   if(pY&&cap<=0)return {c:'r',h:'Rest today',t:`He threw ${m[add(TODAY,-1)]} pitches yesterday. Pordl rule: no more than 90 over two days.`,why:'Rest and arm care today.',ip,elig:add(TODAY,1)};
@@ -433,14 +436,14 @@ const teamsRecent=p=>new Set(p.outings.filter(o=>o.type==='game'&&o.team&&diff(o
 const soreToday=(p,d)=>p.checks&&p.checks[d]==='sore';
 const relOff=(p,d)=>{if(p.role!=='reliever')return false;const y=add(d,-1),y2=add(d,-2);const g=x=>p.outings.some(o=>o.date===x&&o.type==='game');const w=x=>p.outings.some(o=>o.date===x&&o.type==='warm');return g(y)&&(w(y2)||g(y2))};
 const SEASONS=[['in','In-season'],['shut','Off-season: shut down'],['ramp','Ramp-up (preseason)']];
-const RAMP=p=>['9-10','11-12'].includes(p.band)?{w:4,catchW:1,flatW:1,pens:[[20,25]]}:p.band==='13-14'?{w:6,catchW:2,flatW:1,pens:[[30,40]]}:{w:8,catchW:2,flatW:2,pens:[[30,40],[50,60]]};
+const RAMP=p=>['6-8','9-10','11-12'].includes(p.band)?{w:4,catchW:1,flatW:1,pens:[[20,25]]}:p.band==='13-14'?{w:6,catchW:2,flatW:1,pens:[[30,40]]}:{w:8,catchW:2,flatW:2,pens:[[30,40],[50,60]]};
 function rampDay(p,d){const st=p.rampStart||TODAY,n=diff(st,d),R=RAMP(p);return {n,wk:Math.floor(n/7)+1,R,done:n>=R.w*7}}
 const SEAS=k=>(SEASONS.find(x=>x[0]===k)||SEASONS[0])[1];
 function offInfo(p){const per=[...(p.offs||[])];if(p.season==='shut'&&p.shutStart)per.push([p.shutStart,TODAY]);
   const yr=add(TODAY,-365);let longest=0,total=0;
   per.forEach(([a,b])=>{const s=a<yr?yr:a,e=b>TODAY?TODAY:b;if(e<s)return;const n=diff(s,e);total+=n;longest=Math.max(longest,n)});
   return {has:per.length>0,longest,total};}
-const young=p=>['9-10','11-12','13-14'].includes(p.band);
+const young=p=>['6-8','9-10','11-12','13-14'].includes(p.band);
 const I={run:'<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#26302b"/><circle cx="23" cy="10" r="3" fill="#2fd16f"/><path d="M14 31l5-7 4 3 1 6M19 24l2-8 6 4 4-1M21 16l-6 2-2 4" fill="none" stroke="#2fd16f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
  lift:'<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#26302b"/><path d="M10 20h20" stroke="#c9d1cd" stroke-width="2.6"/><rect x="8" y="14" width="4" height="12" rx="1" fill="#c9d1cd"/><rect x="28" y="14" width="4" height="12" rx="1" fill="#c9d1cd"/></svg>',
  throw:'<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#26302b"/><circle cx="26" cy="15" r="6" fill="#f4f6f5"/><path d="M22 12c2 2 2 5 0 7M30 12c-2 2-2 5 0 7" stroke="#ff5a4e" stroke-width="1.4" fill="none"/><path d="M9 27c4 0 7-2 10-6" stroke="#ff6a13" stroke-width="2" stroke-dasharray="2 3" fill="none"/></svg>',
@@ -545,6 +548,7 @@ function render(){
   $('statusBox').innerHTML=`<div class="status ${st.c}"><div class="nm">${esc(p.name)} · Ages ${p.band} · Today</div><h2>${esc(st.h)}</h2><p>${esc(st.t)}</p><div class="why">${esc(st.why)}</div>
     <div class="strip" aria-label="Last 14 days">${days.map(d=>{const n=m[d]||0;return `<div class="day ${pens[d]?'bp':''} ${d===TODAY?'today':''}"><b>${n?`<i style="height:${Math.max(18,n/R.max*100)}%"></i><em>${n}</em>`:''}</b>${WD[dt(d).getDay()][0]}</div>`}).join('')}</div></div>`;
   if(p.season==='in')$('statusBox').insertAdjacentHTML('beforeend',`<form class="quick" id="fQuick"><input id="qP" type="number" inputmode="numeric" min="1" max="200" placeholder="Pitched today? Pitch count" aria-label="Game pitches today"><button class="btn" type="submit">Log it</button></form>`);
+  if(p.catcher&&p.season==='in')$('statusBox').insertAdjacentHTML('beforeend',`<form class="quick" id="fCaught"><input id="qC" type="number" inputmode="numeric" min="0" max="12" placeholder="Caught today? Innings" aria-label="Innings caught today" value="${caughtOn(p,TODAY)||''}"><button class="btn" type="submit">Save</button></form>`);
   $('statusBox').insertAdjacentHTML('beforeend',workCard(p)+recruitCard(p));
   const pl=plan(p,p.next||add(TODAY,2));
   $('planner').innerHTML=`<h3>Plan around the next game</h3><div class="plan"><div><label for="nextG">${p.role==='starter'?'Next start':'Next game he might pitch'}</label><input type="date" id="nextG" value="${esc(p.next||add(TODAY,2))}" min="${TODAY}"></div><div class="big">${pl.n}<small>max pitches today</small></div></div><p class="note" style="font-size:14px;color:#d6dcd9">${esc(pl.t)}</p>`;
@@ -782,9 +786,9 @@ function carePane(p){
 }
 function rulesPane(p){
   const rows=Object.entries(RULES).map(([b,r])=>{const t=r.t;return `<tr class="${b===p.band?'me':''}"><td>${b}</td><td>${TARGET[b]}</td><td>${r.max}</td><td>1–${t[0]}</td><td>${t[0]+1}–${t[1]}</td><td>${t[1]+1}–${t[2]}</td><td>${t[2]+1}–${t[3]}</td><td>${t[3]+1}+</td></tr>`}).join('');
-  return `<h3 style="font-size:20px">Pitch limits and rest</h3><p class="note" style="margin-bottom:8px">Game pitches in a day and the days of rest required before pitching again. Pordl targets are Marcus\'s limits, set below the Pitch Smart max.</p>
+  return `<h3 style="font-size:20px">Pitch limits and rest</h3><p class="note" style="margin-bottom:8px">Game pitches in a day and the days of rest required before pitching again. Pordl targets are Marcus\'s limits, set below the Pitch Smart max. The max and rest days match Little League Regulation VI for ages 6–16; Little League goes by league age.</p>
   <div class="scroll"><table><tr><th>Ages</th><th>Pordl target</th><th>Pitch Smart max</th><th>0 days</th><th>1 day</th><th>2 days</th><th>3 days</th><th>4 days</th></tr>${rows}</table></div>
-  <ul class="rules"><li>Pordl day-after rule: if he pitched yesterday, no more than 40 pitches today and 90 over the two days.</li><li>Don't pitch three days in a row, whatever the pitch count.</li><li>Don't pitch in more than one game in a day.</li><li>Stay under 100 innings pitched in any 12 months.</li><li>Take at least 4 months off from throwing each year, 2–3 of them in a row.</li><li>Avoid playing for multiple teams at the same time, and avoid catching on days he isn't pitching.</li><li>Avoid radar guns for young pitchers (ASMI).</li><li>Preseason ramp-up before game pitching: 3–4 weeks (ages 9–12), 4–6 weeks (13–14), 6–8 weeks (15–18), throwing on non-consecutive days (Pitch Smart Preseason Throwing Program).</li></ul>
+  <ul class="rules"><li>Pordl day-after rule: if he pitched yesterday, no more than 40 pitches today and 90 over the two days.</li><li>Don't pitch three days in a row, whatever the pitch count.</li><li>Don't pitch in more than one game in a day.</li><li>Little League catcher rules: catching 4 or more innings in a game means no pitching that day. Throwing 41 or more pitches means no catching the rest of that day. A player who caught 1–3 innings and then throws 21 or more pitches (31 or more for ages 15–16) can't go back to catcher that day.</li><li>Stay under 100 innings pitched in any 12 months.</li><li>Take at least 4 months off from throwing each year, 2–3 of them in a row.</li><li>Avoid playing for multiple teams at the same time, and avoid catching on days he isn't pitching.</li><li>Avoid radar guns for young pitchers (ASMI).</li><li>Preseason ramp-up before game pitching: 3–4 weeks (ages 6–12), 4–6 weeks (13–14), 6–8 weeks (15–18), throwing on non-consecutive days (Pitch Smart Preseason Throwing Program).</li></ul>
   <div class="warn">These are MLB and USA Baseball Pitch Smart guidelines, not medical advice. If he has pain, not normal soreness, stop throwing and get him checked. Tournament and league rules can be stricter; follow whichever is stricter.</div>
   <p class="note">Source: <a href="https://www.mlb.com/pitch-smart/pitching-guidelines" style="color:var(--mute)">mlb.com/pitch-smart</a></p>`;
 }
@@ -853,6 +857,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   else if(b.id==='demoBtn')startDemo();
   else if(b.id==='signInDemo'){DEMO=false;S=null;authView('in')}});
 function startDemo(){DEMO=true;USER=null;S=sample();migrate();showApp();render();scrollTo(0,0)}
+document.addEventListener('submit',e=>{if(e.target.id!=='fCaught')return;e.preventDefault();e.stopPropagation();const p=P(),n=parseInt($('qC').value||'0',10);
+  if(!(n>=0&&n<=12)){toast('Enter innings caught (0–12)');$('qC').focus();return}
+  p.caught=p.caught||{};if(n)p.caught[TODAY]=n;else delete p.caught[TODAY];render();toast(n>=4?'Saved. 4+ innings caught: no pitching today (Little League).':'Saved')},true);
 document.addEventListener('submit',e=>{if(e.target.id!=='fQuick')return;e.preventDefault();e.stopPropagation();const p=P(),n=parseInt($('qP').value,10);
   if(!(n>0&&n<=200)){toast('Enter his pitch count');$('qP').focus();return}
   p.outings.push({id:uid(),date:TODAY,type:'game',team:p.teams[0]||'',p:n,ip:'',feel:'normal'});render();
